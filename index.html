@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Relay Desk · Support triage</title><link rel="stylesheet" href="/style.css"></head>
+<body>
+<a class="skip" href="#main">Skip to queue</a>
+<div class="shell">
+ <aside class="rail"><a class="brand" href="/" aria-label="Relay Desk home"><span aria-hidden="true">↗</span> relay<span class="brand-light">desk</span></a><p class="rail-label">WORKSPACE / PERSONAL</p><div class="rail-current">◉ &nbsp; Support inbox</div><div class="rail-note"><span class="dot"></span> On this device<p>A calm place to keep the next conversation moving.</p><small>No emails sent. No cloud sync.</small></div></aside>
+ <main id="main">
+  <header><div><p class="eyebrow">OPERATIONS / SUPPORT</p><h1>Every issue, a next step.</h1></div><button id="newTicket" type="button">+ New ticket</button></header>
+  <p id="message" role="status" aria-live="polite"></p>
+  <div id="sourceProblem" class="source-problem" hidden><strong>Saved data needs attention.</strong><p>Writes are paused to protect the original. You can save its raw text for recovery.</p><button id="rawDownload" class="secondary" type="button">Download original text</button></div>
+  <div class="workbench">
+   <section class="queue" aria-labelledby="queueHeading"><div class="queue-heading"><h2 id="queueHeading">Ticket queue</h2><span id="resultCount"></span></div>
+    <label class="sr-only" for="search">Search title, requester, description or ID</label><input id="search" type="search" maxlength="200" placeholder="Search tickets…">
+    <div class="filters"><label>Status<select id="statusFilter"><option value="all">All statuses</option><option value="open">Open</option><option value="in_progress">In progress</option><option value="waiting">Waiting</option><option value="resolved">Resolved</option></select></label><label>Priority<select id="priorityFilter"><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="high">High</option><option value="normal">Normal</option><option value="low">Low</option></select></label><label>Sort<select id="sort"><option value="updated">Recently updated</option><option value="priority">Priority first</option></select></label></div>
+    <p id="queueSummary" class="queue-summary"></p><ul id="ticketList" class="ticket-list"></ul>
+   </section>
+   <section class="reader" aria-labelledby="detailHeading"><div id="detail"><p class="eyebrow">READY WHEN YOU ARE</p><h2 id="detailHeading" tabindex="-1">Make room for the next step.</h2><p class="muted">Create a ticket, or select one from the queue. Its context and activity stay together here.</p><div class="empty-mark" aria-hidden="true">↗</div></div></section>
+  </div>
+  <footer>RELAY DESK <span>Single-person local workspace · no external messages</span></footer>
+ </main>
+</div>
+<dialog id="intake"><form id="ticketForm"><div class="dialog-heading"><div><p class="eyebrow">CAPTURE THE CONTEXT</p><h2>New support ticket</h2></div><button id="closeIntake" class="icon-button" type="button" aria-label="Close ticket form">×</button></div><p class="muted">Use fictional information for this portfolio demo.</p><label for="title">Issue title</label><input id="title" name="title" maxlength="120" required placeholder="What needs attention?"><label for="requester">Requester label</label><input id="requester" name="requester" maxlength="120" required placeholder="e.g. Demo customer"><label for="priority">Priority</label><select id="priority" name="priority"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option><option value="urgent">Urgent</option></select><label for="description">Description</label><textarea id="description" name="description" rows="5" maxlength="10000" required placeholder="What happened, and what would a good outcome look like?"></textarea><p id="intakeError" class="error" role="alert"></p><div class="form-actions"><button type="submit">Create ticket</button><button id="clearIntake" type="button" class="secondary">Clear draft</button></div></form></dialog>
+<script type="module" src="/src/app.js"></script>
+</body></html>
