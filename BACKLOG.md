@@ -2,9 +2,9 @@
 
 ## Current daily batch
 
-- [ ] Validated ticket lifecycle and replayable history; guarded browser persistence.
-- [ ] Distinct queue/detail workbench with intake, search, filters and honest local-only messaging.
-- [ ] Explicit status, priority, assignment and internal notes with chronological timeline.
+- [x] Validated ticket lifecycle and replayable history; guarded browser persistence.
+- [x] Distinct queue/detail workbench with intake, search, filters and honest local-only messaging.
+- [x] Explicit status, priority, assignment and internal notes with chronological timeline.
 
 ## Remaining local core
 

@@ -9,3 +9,15 @@ Tickets live in this browser's local storage. This is a single-person demo, not 
 The visual direction is an operations inbox: ink sidebar, cool grey queue, teal accents and a white reading pane. It deliberately differs from the portfolio's recipe-book and expense-card layouts. Browser visual and end-to-end verification are deferred; domain and persistence tests do not imply browser testing.
 
 See [BACKLOG.md](BACKLOG.md) for scope and next work.
+
+## Working a ticket
+
+Create a fictional issue with a title, requester label, priority and description. Search the queue by title, requester, description or ID; status/priority filters combine, and sorting uses last activity or priority. Selecting a ticket shows its full context. The selected ticket can remain visible while queue filters change.
+
+Use **Next step** to change status, priority or the assignee label in one recorded action. Open, in-progress and waiting tickets can move between these states or resolve; a resolved ticket must reopen to Open before moving elsewhere. Unchanged workflow submissions reject instead of inventing activity. Add internal notes for context. Every event replays against the previous state; timestamps must be canonical UTC values with a four-digit year, in nondecreasing order. The final event must match the ticket's current fields and update time. This is a local consistency check, not tamper-proof auditing or verified authorship.
+
+Workflow and note drafts stay attached to their ticket while switching selections in the same page. Intake drafts survive closing the dialog. Failed writes retain drafts and saved data. Drafts are memory-only and disappear on page reload; copy them before reloading. If saved data changes in another tab, saving is blocked. A corrupt initial source pauses writes and offers an original-text download. A draft-preserving recovery flow and portable backup/restore are next.
+
+Limits: 500 tickets, 200 events per ticket, title/requester 120 characters, description 10,000, assignee 80 and note 4,000. Reaching a limit rejects a change without truncating previous data. Times display in the browser's timezone; exact UTC timestamps remain in stored history. No customer replies, external notifications, automatic SLA timers or identity claims are made.
+
+Automated checks cover immutable projection, reference/history consistency, transition rules, timeline chronology, filters/sorting, persistence failures, the full intake-to-reopen lifecycle and the loopback server's allowed files. Browser visual/end-to-end checks remain pending.

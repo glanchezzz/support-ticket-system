@@ -1,4 +1,4 @@
-import {createTicket,selectTickets} from './domain.js';
+import {createTicket,selectTickets,updateWorkflow,addComment,PRIORITIES,STATUSES} from './domain.js';
 import {KEY,readDesk,saveDesk,readOriginalDesk} from './store.js';
 
 const $=id=>document.getElementById(id);
@@ -6,6 +6,7 @@ const labels={open:'Open',in_progress:'In progress',waiting:'Waiting',resolved:'
 let storage;try{storage=window.localStorage;}catch{}
 let {desk,snapshot,error}=readDesk(storage);
 let selectedId=null,readOnly=Boolean(error);
+const workflowDrafts=new Map(),noteDrafts=new Map();
 const message=(text,failed=false)=>{$('message').textContent=text;$('message').classList.toggle('error',failed);};
 const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
 const formatDate=value=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
@@ -34,8 +35,56 @@ function renderDetail(focus=false){
  const heading=el('h2',ticket.title);heading.id='detailHeading';heading.tabIndex=-1;detail.append(heading);
  const meta=el('div',undefined,'detail-meta');meta.append(el('span',labels[ticket.status],'pill'),el('span',labels[ticket.priority],`pill priority-${ticket.priority}`),el('span',`From ${ticket.requester}`));detail.append(meta);
  detail.append(el('p',ticket.description,'description'),el('p',`Created ${formatDate(ticket.createdAt)} · Updated ${formatDate(ticket.updatedAt)}`,'muted'));
- detail.append(el('p','Workflow and internal activity are being added next.','muted'));
+ renderWorkflow(detail,ticket);
+ const historyHeading=el('h3','Activity');detail.append(historyHeading);
+ const timeline=el('ol',undefined,'timeline');
+ for(const event of ticket.events){
+  const li=el('li'),time=el('time',formatDate(event.at));time.dateTime=event.at;li.append(time);
+  if(event.type==='created')li.append(el('p',`Ticket created · ${labels[event.priority]} priority · Unassigned`));
+  else if(event.type==='comment')li.append(el('strong','Internal note'),el('p',event.body));
+  else{
+   const changes=[];
+   for(const key of ['status','priority','assignee'])if(event.before[key]!==event.after[key]){
+    const display=value=>key==='assignee'?(value||'Unassigned'):labels[value];
+    changes.push(`${key==='assignee'?'Assignee':key==='status'?'Status':'Priority'}: ${display(event.before[key])} → ${display(event.after[key])}`);
+   }
+   li.append(el('p',changes.join(' · ')));
+  }
+  timeline.append(li);
+ }
+ detail.append(timeline);renderNote(detail,ticket);
  if(focus)heading.focus();
+}
+function field(form,id,labelText,control){const label=el('label',labelText);control.id=id;label.htmlFor=id;label.append(control);form.append(label);return control;}
+function choice(values,current){const select=el('select');for(const value of values){const option=el('option',labels[value]??value);option.value=value;option.selected=value===current;select.append(option);}return select;}
+function renderWorkflow(detail,ticket){
+ const form=el('form',undefined,'workflow');form.append(el('h3','Next step'));
+ const values=workflowDrafts.get(ticket.id)??{status:ticket.status,priority:ticket.priority,assignee:ticket.assignee};
+ const grid=el('div',undefined,'workflow-grid');
+ const status=field(grid,'workflowStatus','Status',choice(ticket.status==='resolved'?['resolved','open']:STATUSES,values.status));
+ const priority=field(grid,'workflowPriority','Priority',choice(PRIORITIES,values.priority));
+ const assignee=el('input');assignee.type='text';assignee.maxLength=80;assignee.value=values.assignee;assignee.placeholder='Unassigned';field(grid,'workflowAssignee','Assignee label',assignee);
+ form.append(grid,el('p','Assignment is a label only. Resolving or reopening sends no notification.','muted'));
+ const failure=el('p',undefined,'error');failure.setAttribute('role','alert');
+ const save=el('button','Save next step');save.type='submit';save.disabled=readOnly;form.append(failure,save);
+ const remember=()=>workflowDrafts.set(ticket.id,{status:status.value,priority:priority.value,assignee:assignee.value});
+ status.addEventListener('change',remember);priority.addEventListener('change',remember);assignee.addEventListener('input',remember);
+ form.addEventListener('submit',event=>{
+  event.preventDefault();failure.textContent='';
+  try{persist(updateWorkflow(desk,ticket.id,{status:status.value,priority:priority.value,assignee:assignee.value},identity(),new Date().toISOString()));workflowDrafts.delete(ticket.id);renderQueue();renderDetail(true);message('Next step saved with its activity record.');}
+  catch(error){failure.textContent=`${error.message} Your workflow draft was kept.`;}
+ });detail.append(form);
+}
+function renderNote(detail,ticket){
+ const form=el('form',undefined,'note-form'),body=el('textarea');body.rows=4;body.maxLength=4000;body.required=true;body.value=noteDrafts.get(ticket.id)??'';body.placeholder='Leave context for your next visit…';
+ field(form,'internalNote','Internal note',body);form.append(el('p','Private to this browser workspace. This does not send a reply.','muted'));
+ body.addEventListener('input',()=>noteDrafts.set(ticket.id,body.value));
+ const failure=el('p',undefined,'error');failure.setAttribute('role','alert');const save=el('button','Add internal note');save.type='submit';save.disabled=readOnly;form.append(failure,save);
+ form.addEventListener('submit',event=>{
+  event.preventDefault();failure.textContent='';
+  try{persist(addComment(desk,ticket.id,body.value,identity(),new Date().toISOString()));noteDrafts.delete(ticket.id);renderQueue();renderDetail();$('internalNote').focus();message('Internal note saved. No reply was sent.');}
+  catch(error){failure.textContent=`${error.message} Your note draft was kept.`;}
+ });detail.append(form);
 }
 function selectTicket(id,focus=false){selectedId=id;renderQueue();renderDetail(focus);}
 function render(){

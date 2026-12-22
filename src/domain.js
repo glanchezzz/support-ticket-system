@@ -2,7 +2,7 @@ export const STATUSES=Object.freeze(['open','in_progress','waiting','resolved'])
 export const PRIORITIES=Object.freeze(['low','normal','high','urgent']);
 const id=v=>{if(typeof v!=='string'||!/^[A-Za-z0-9_-]{1,100}$/.test(v))throw new Error('Invalid ID.');return v;};
 const text=(v,max,optional=false)=>{if(typeof v!=='string'||v.length>max||(!optional&&!v.trim()))throw new Error('Invalid text field.');return v.trim();};
-const date=v=>{if(typeof v!=='string'||!Number.isFinite(Date.parse(v))||new Date(v).toISOString()!==v)throw new Error('Use a canonical UTC timestamp.');return v;};
+const date=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString()!==v)throw new Error('Use a canonical four-digit-year UTC timestamp.');return v;};
 const choice=(v,list)=>{if(!list.includes(v))throw new Error('Unknown status or priority.');return v;};
 const workflow=v=>({status:choice(v.status,STATUSES),priority:choice(v.priority,PRIORITIES),assignee:text(v.assignee,80,true)});
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
