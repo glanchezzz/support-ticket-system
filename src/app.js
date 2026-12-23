@@ -1,14 +1,14 @@
-import {createTicket,selectTickets,updateWorkflow,addComment,PRIORITIES,STATUSES} from './domain.js';
+import {createTicket,selectTickets,updateWorkflow,addComment,editTicket,PRIORITIES,STATUSES} from './domain.js';
 import {KEY,readDesk,saveDesk,readOriginalDesk} from './store.js';
 import {createBackup,parseBackup,MAX_BACKUP_BYTES} from './backup.js';
-import {readForReload,workflowBase} from './recovery.js';
+import {readForReload,workflowBase,contextBase} from './recovery.js';
 
 const $=id=>document.getElementById(id);
 const labels={open:'Open',in_progress:'In progress',waiting:'Waiting',resolved:'Resolved',low:'Low',normal:'Normal',high:'High',urgent:'Urgent'};
 let storage;try{storage=window.localStorage;}catch{}
 let {desk,snapshot,error}=readDesk(storage);
 let selectedId=null,readOnly=Boolean(error);
-const workflowDrafts=new Map(),noteDrafts=new Map();
+const workflowDrafts=new Map(),noteDrafts=new Map(),contextDrafts=new Map();
 const message=(text,failed=false)=>{$('message').textContent=text;$('message').classList.toggle('error',failed);};
 const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
 const formatDate=value=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
@@ -41,6 +41,7 @@ function renderDetail(focus=false){
  const heading=el('h2',ticket.title);heading.id='detailHeading';heading.tabIndex=-1;detail.append(heading);
  const meta=el('div',undefined,'detail-meta');meta.append(el('span',labels[ticket.status],'pill'),el('span',labels[ticket.priority],`pill priority-${ticket.priority}`),el('span',`From ${ticket.requester}`));detail.append(meta);
  detail.append(el('p',ticket.description,'description'),el('p',`Created ${formatDate(ticket.createdAt)} · Updated ${formatDate(ticket.updatedAt)}`,'muted'));
+ renderContext(detail,ticket);
  renderWorkflow(detail,ticket);
  const historyHeading=el('h3','Activity');detail.append(historyHeading);
  const timeline=el('ol',undefined,'timeline');
@@ -48,6 +49,11 @@ function renderDetail(focus=false){
   const li=el('li'),time=el('time',formatDate(event.at));time.dateTime=event.at;li.append(time);
   if(event.type==='created')li.append(el('p',`Ticket created · ${labels[event.priority]} priority · Unassigned`));
   else if(event.type==='comment')li.append(el('strong','Internal note'),el('p',event.body));
+  else if(event.type==='context'){
+   const changes=el('details');changes.append(el('summary','Ticket context updated'));
+   for(const key of ['title','requester','description'])if(event.before[key]!==event.after[key])changes.append(el('strong',key==='title'?'Title':key==='requester'?'Requester':'Description'),el('p',`Before: ${event.before[key]}`),el('p',`After: ${event.after[key]}`));
+   li.append(changes);
+  }
   else{
    const changes=[];
    for(const key of ['status','priority','assignee'])if(event.before[key]!==event.after[key]){
@@ -63,6 +69,23 @@ function renderDetail(focus=false){
 }
 function field(form,id,labelText,control){const label=el('label',labelText);control.id=id;label.htmlFor=id;label.append(control);form.append(label);return control;}
 function choice(values,current){const select=el('select');for(const value of values){const option=el('option',labels[value]??value);option.value=value;option.selected=value===current;select.append(option);}return select;}
+function renderContext(detail,ticket){
+ const draft=contextDrafts.get(ticket.id);
+ if(!draft){const edit=el('button','Edit ticket context','secondary');edit.type='button';edit.addEventListener('click',()=>{const original=contextBase(ticket);contextDrafts.set(ticket.id,{values:{...original},original});renderDetail();$('editTitle').focus();});detail.append(edit);return;}
+ const form=el('form',undefined,'context-form');form.append(el('h3','Edit ticket context'));
+ const title=el('input');title.required=true;title.maxLength=120;title.value=draft.values.title;field(form,'editTitle','Title',title);
+ const requester=el('input');requester.required=true;requester.maxLength=120;requester.value=draft.values.requester;field(form,'editRequester','Requester label',requester);
+ const description=el('textarea');description.required=true;description.maxLength=10000;description.rows=5;description.value=draft.values.description;field(form,'editDescription','Description',description);
+ for(const control of [title,requester,description])control.addEventListener('input',()=>{draft.values={title:title.value,requester:requester.value,description:description.value};});
+ const failure=el('p',undefined,'error');failure.setAttribute('role','alert');
+ const actions=el('div',undefined,'form-actions'),save=el('button','Save context'),cancel=el('button','Cancel edit','secondary');save.type='submit';save.disabled=readOnly;cancel.type='button';
+ cancel.addEventListener('click',()=>{if(confirm('Discard this unsaved context edit?')){contextDrafts.delete(ticket.id);renderDetail(true);}});actions.append(save,cancel);form.append(failure,actions);
+ form.addEventListener('submit',event=>{
+  event.preventDefault();failure.textContent='';
+  try{persist(editTicket(desk,ticket.id,{title:title.value,requester:requester.value,description:description.value},draft.original,identity(),new Date().toISOString()));contextDrafts.delete(ticket.id);renderQueue();renderDetail(true);message('Ticket context saved. Its ID, workflow and previous activity were kept.');}
+  catch(error){failure.textContent=`${error.message} Your context draft was kept.`;}
+ });detail.append(form);
+}
 function renderWorkflow(detail,ticket){
  const form=el('form',undefined,'workflow');form.append(el('h3','Next step'));
  const values=workflowDrafts.get(ticket.id)?.values??workflowBase(ticket);
@@ -138,10 +161,10 @@ $('backupFile').addEventListener('change',async()=>{
 $('reloadSaved').addEventListener('click',()=>{
  try{
   storage=window.localStorage;
-  const drafts={workflows:[...workflowDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),notes:[...noteDrafts].filter(([,body])=>body.length>0).map(([id])=>id)};
+  const drafts={workflows:[...workflowDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),contexts:[...contextDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),notes:[...noteDrafts].filter(([,body])=>body.length>0).map(([id])=>id)};
   const next=readForReload(storage,drafts);
   if(next.error){readOnly=true;render();message(`${next.error} Current drafts and the last readable view were kept.`,true);return;}
-  desk=next.desk;snapshot=next.snapshot;readOnly=false;if(!desk.tickets.some(t=>t.id===selectedId))selectedId=null;render();message('Saved tickets reloaded. Intake, workflow and note drafts were kept.');
+  desk=next.desk;snapshot=next.snapshot;readOnly=false;if(!desk.tickets.some(t=>t.id===selectedId))selectedId=null;render();message('Saved tickets reloaded. Intake, context, workflow and note drafts were kept.');
  }catch(failure){message(failure.message,true);}
 });
 window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)message('Saved tickets changed in another tab. Drafts were kept. Use Reload saved tickets to check them before refreshing.',true);});
