@@ -10,8 +10,10 @@
 
 - [x] Versioned backup, previewed restore/merge and safe conflict handling.
 - [x] Explicit source recovery/reload that preserves drafts and blocks stale writes.
-- [ ] Reference-safe ticket editing, queue export and reproducible fictional lifecycle demo.
-- [ ] Document architecture, boundaries, verification and core completion.
+- [x] Reference-safe ticket editing, queue export and reproducible fictional lifecycle demo.
+- [x] Document architecture, boundaries, verification and core completion.
+
+Core local implementation is complete December 23, 2026. Preserve this scope and advance to inventory-manager after the verified daily push. Address a concrete defect or explicit request rather than inventing more work.
 
 ## Deferred
 

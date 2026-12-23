@@ -1,5 +1,7 @@
 # Relay Desk
 
+Core local implementation complete December 23, 2026. Browser visual/end-to-end verification and hosting remain deferred.
+
 A local support triage workbench: a focused queue alongside one ticket's details, workflow and internal history. Built without dependencies so the portfolio project runs without touching Ruby or Le Wagon.
 
 Run `npm start` with Node 22 or newer, then open http://127.0.0.1:3116. Run `npm test` for automated checks. No installation step is needed. The server listens only on this computer.
@@ -29,3 +31,5 @@ Limits: 500 tickets, 200 events per ticket, title/requester 120 characters, desc
 Automated checks cover immutable projection, reference/history consistency, transition rules, timeline chronology, filters/sorting, persistence failures, the full intake-to-reopen lifecycle and the loopback server's allowed files. Browser visual/end-to-end checks remain pending.
 
 Queue CSV/text exports use exactly the current search, status, priority and sort controls. They contain IDs, titles, requester/assignee labels, workflow, timestamps and internal note counts; descriptions and note bodies stay in full JSON backups. These summaries are not restorable backups. CSV quotes every cell and prefixes formula-like text with an apostrophe. Text reports state their filters, count and UTC timestamps. Both exports reject known stale/unreadable source rather than reporting an older in-memory view.
+
+A fictional [demo backup](docs/demo-backup.json), [walkthrough](docs/WALKTHROUGH.md) and [architecture notes](docs/ARCHITECTURE.md) document reproducible behavior, compatibility and limitations. Future work should respond to an observed defect, explicit request or the deferred visual-check gap.

@@ -166,8 +166,8 @@ $('backupFile').addEventListener('change',async()=>{
  finally{$('backupFile').value='';}
 });
 $('reloadSaved').addEventListener('click',()=>{
+ try{storage=window.localStorage;}catch{readOnly=true;render();message('Saved storage is inaccessible. Writes are paused; drafts and the last readable view were kept.',true);return;}
  try{
-  storage=window.localStorage;
   const drafts={workflows:[...workflowDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),contexts:[...contextDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),notes:[...noteDrafts].filter(([,body])=>body.length>0).map(([id])=>id)};
   const next=readForReload(storage,drafts);
   if(next.error){readOnly=true;render();message(`${next.error} Current drafts and the last readable view were kept.`,true);return;}

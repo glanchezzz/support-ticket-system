@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "desk": {
+    "version": 1,
+    "tickets": [
+      {
+        "id": "demo-export",
+        "title": "Fictional export missing department column",
+        "description": "Demo report needs the department column.",
+        "requester": "Demo Morgan",
+        "status": "waiting",
+        "priority": "high",
+        "assignee": "Demo Riley",
+        "createdAt": "2026-12-23T09:00:00.000Z",
+        "updatedAt": "2026-12-23T10:15:00.000Z",
+        "events": [
+          {
+            "id": "export-created",
+            "at": "2026-12-23T09:00:00.000Z",
+            "type": "created",
+            "priority": "high"
+          },
+          {
+            "id": "export-waiting",
+            "at": "2026-12-23T09:30:00.000Z",
+            "type": "workflow",
+            "before": {
+              "status": "open",
+              "priority": "high",
+              "assignee": ""
+            },
+            "after": {
+              "status": "waiting",
+              "priority": "high",
+              "assignee": "Demo Riley"
+            }
+          },
+          {
+            "id": "export-context",
+            "at": "2026-12-23T10:00:00.000Z",
+            "type": "context",
+            "before": {
+              "title": "Fictional export missing columns",
+              "description": "Demo report needs the department column.",
+              "requester": "Demo Morgan"
+            },
+            "after": {
+              "title": "Fictional export missing department column",
+              "description": "Demo report needs the department column.",
+              "requester": "Demo Morgan"
+            }
+          },
+          {
+            "id": "export-note",
+            "at": "2026-12-23T10:15:00.000Z",
+            "type": "comment",
+            "body": "Waiting for a fictional sample report."
+          }
+        ]
+      },
+      {
+        "id": "demo-printer",
+        "title": "Fictional printer queue issue",
+        "description": "Demo printer queue stopped responding.",
+        "requester": "Demo Casey",
+        "status": "resolved",
+        "priority": "normal",
+        "assignee": "Demo Alex",
+        "createdAt": "2026-12-23T11:00:00.000Z",
+        "updatedAt": "2026-12-23T11:45:00.000Z",
+        "events": [
+          {
+            "id": "printer-created",
+            "at": "2026-12-23T11:00:00.000Z",
+            "type": "created",
+            "priority": "normal"
+          },
+          {
+            "id": "printer-assigned",
+            "at": "2026-12-23T11:10:00.000Z",
+            "type": "workflow",
+            "before": {
+              "status": "open",
+              "priority": "normal",
+              "assignee": ""
+            },
+            "after": {
+              "status": "in_progress",
+              "priority": "normal",
+              "assignee": "Demo Alex"
+            }
+          },
+          {
+            "id": "printer-note",
+            "at": "2026-12-23T11:30:00.000Z",
+            "type": "comment",
+            "body": "Fictional queue restarted; test page printed."
+          },
+          {
+            "id": "printer-resolved",
+            "at": "2026-12-23T11:45:00.000Z",
+            "type": "workflow",
+            "before": {
+              "status": "in_progress",
+              "priority": "normal",
+              "assignee": "Demo Alex"
+            },
+            "after": {
+              "status": "resolved",
+              "priority": "normal",
+              "assignee": "Demo Alex"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
