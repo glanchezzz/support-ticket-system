@@ -2,6 +2,7 @@ import {createTicket,selectTickets,updateWorkflow,addComment,editTicket,PRIORITI
 import {KEY,readDesk,saveDesk,readOriginalDesk} from './store.js';
 import {createBackup,parseBackup,MAX_BACKUP_BYTES} from './backup.js';
 import {readForReload,workflowBase,contextBase} from './recovery.js';
+import {queueCsv,queueText} from './reports.js';
 
 const $=id=>document.getElementById(id);
 const labels={open:'Open',in_progress:'In progress',waiting:'Waiting',resolved:'Resolved',low:'Low',normal:'Normal',high:'High',urgent:'Urgent'};
@@ -13,6 +14,7 @@ const message=(text,failed=false)=>{$('message').textContent=text;$('message').c
 const el=(tag,text,className)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(className)node.className=className;return node;};
 const formatDate=value=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(value));
 const identity=()=>crypto.randomUUID();
+const queueFilters=()=>({query:$('search').value,status:$('statusFilter').value,priority:$('priorityFilter').value,sort:$('sort').value});
 function assertFresh(){
  if(readOnly)throw new Error('Writes are paused. Download the original text before attempting recovery.');
  if(storage.getItem(KEY)!==snapshot)throw new Error('Saved tickets changed in another tab. Use Reload saved tickets; your drafts will be checked first.');
@@ -22,7 +24,7 @@ function download(text,filename,type='text/plain;charset=utf-8'){
  const url=URL.createObjectURL(new Blob([text],{type}));const link=el('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function renderQueue(){
- const rows=selectTickets(desk,{query:$('search').value,status:$('statusFilter').value,priority:$('priorityFilter').value,sort:$('sort').value});
+ const rows=selectTickets(desk,queueFilters());
  $('resultCount').textContent=`${rows.length} / ${desk.tickets.length}`;
  $('queueSummary').textContent=`${desk.tickets.filter(t=>t.status!=='resolved').length} active · ${desk.tickets.filter(t=>t.status==='resolved').length} resolved`;
  const list=$('ticketList');list.replaceChildren();
@@ -129,6 +131,7 @@ function render(){
  $('newTicket').disabled=false;
  $('ticketForm').querySelector('button[type="submit"]').disabled=readOnly;
  $('backupDownload').disabled=readOnly;$('backupFile').disabled=readOnly;
+ $('csvDownload').disabled=readOnly;$('textDownload').disabled=readOnly;
  renderQueue();renderDetail();
 }
 for(const id of ['search','statusFilter','priorityFilter','sort'])$(id).addEventListener(id==='search'?'input':'change',renderQueue);
@@ -147,6 +150,10 @@ $('rawDownload').addEventListener('click',()=>{
  catch(failure){message(failure.message,true);}
 });
 $('backupDownload').addEventListener('click',()=>{try{assertFresh();download(createBackup(desk),'relay-desk-backup.json','application/json');message('Full ticket backup downloaded. Keep it somewhere safe.');}catch(failure){message(failure.message,true);}});
+for(const [id,report,extension,type] of [['csvDownload',queueCsv,'csv','text/csv;charset=utf-8'],['textDownload',queueText,'txt','text/plain;charset=utf-8']])$(id).addEventListener('click',()=>{
+ try{assertFresh();download(report(desk,queueFilters()),`relay-desk-queue.${extension}`,type);message('Filtered queue summary downloaded. Complete descriptions and history remain in full JSON backups.');}
+ catch(failure){message(failure.message,true);}
+});
 $('backupFile').addEventListener('change',async()=>{
  const file=$('backupFile').files[0];if(!file)return;
  try{
