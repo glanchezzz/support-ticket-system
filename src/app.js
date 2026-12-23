@@ -1,6 +1,7 @@
 import {createTicket,selectTickets,updateWorkflow,addComment,PRIORITIES,STATUSES} from './domain.js';
 import {KEY,readDesk,saveDesk,readOriginalDesk} from './store.js';
 import {createBackup,parseBackup,MAX_BACKUP_BYTES} from './backup.js';
+import {readForReload,workflowBase} from './recovery.js';
 
 const $=id=>document.getElementById(id);
 const labels={open:'Open',in_progress:'In progress',waiting:'Waiting',resolved:'Resolved',low:'Low',normal:'Normal',high:'High',urgent:'Urgent'};
@@ -14,7 +15,7 @@ const formatDate=value=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',ti
 const identity=()=>crypto.randomUUID();
 function assertFresh(){
  if(readOnly)throw new Error('Writes are paused. Download the original text before attempting recovery.');
- if(storage.getItem(KEY)!==snapshot)throw new Error('Saved tickets changed in another tab. Copy your draft before reloading this page.');
+ if(storage.getItem(KEY)!==snapshot)throw new Error('Saved tickets changed in another tab. Use Reload saved tickets; your drafts will be checked first.');
 }
 function persist(next){assertFresh();const result=saveDesk(storage,next,snapshot);desk=result.desk;snapshot=result.snapshot;}
 function download(text,filename,type='text/plain;charset=utf-8'){
@@ -34,7 +35,8 @@ function renderQueue(){
  }
 }
 function renderDetail(focus=false){
- const detail=$('detail'),ticket=desk.tickets.find(t=>t.id===selectedId);if(!ticket)return;
+ const detail=$('detail'),ticket=desk.tickets.find(t=>t.id===selectedId);
+ if(!ticket){detail.replaceChildren();detail.append(el('p','READY WHEN YOU ARE','eyebrow'));const heading=el('h2','Make room for the next step.');heading.id='detailHeading';heading.tabIndex=-1;detail.append(heading,el('p','Create a ticket, or select one from the queue. Its context and activity stay together here.','muted'),el('div','↗','empty-mark'));return;}
  detail.replaceChildren();detail.append(el('p',ticket.id,'ticket-id'));
  const heading=el('h2',ticket.title);heading.id='detailHeading';heading.tabIndex=-1;detail.append(heading);
  const meta=el('div',undefined,'detail-meta');meta.append(el('span',labels[ticket.status],'pill'),el('span',labels[ticket.priority],`pill priority-${ticket.priority}`),el('span',`From ${ticket.requester}`));detail.append(meta);
@@ -63,19 +65,25 @@ function field(form,id,labelText,control){const label=el('label',labelText);cont
 function choice(values,current){const select=el('select');for(const value of values){const option=el('option',labels[value]??value);option.value=value;option.selected=value===current;select.append(option);}return select;}
 function renderWorkflow(detail,ticket){
  const form=el('form',undefined,'workflow');form.append(el('h3','Next step'));
- const values=workflowDrafts.get(ticket.id)??{status:ticket.status,priority:ticket.priority,assignee:ticket.assignee};
+ const values=workflowDrafts.get(ticket.id)?.values??workflowBase(ticket);
  const grid=el('div',undefined,'workflow-grid');
  const status=field(grid,'workflowStatus','Status',choice(ticket.status==='resolved'?['resolved','open']:STATUSES,values.status));
  const priority=field(grid,'workflowPriority','Priority',choice(PRIORITIES,values.priority));
  const assignee=el('input');assignee.type='text';assignee.maxLength=80;assignee.value=values.assignee;assignee.placeholder='Unassigned';field(grid,'workflowAssignee','Assignee label',assignee);
  form.append(grid,el('p','Assignment is a label only. Resolving or reopening sends no notification.','muted'));
  const failure=el('p',undefined,'error');failure.setAttribute('role','alert');
- const save=el('button','Save next step');save.type='submit';save.disabled=readOnly;form.append(failure,save);
- const remember=()=>workflowDrafts.set(ticket.id,{status:status.value,priority:priority.value,assignee:assignee.value});
+ const save=el('button','Save next step');save.type='submit';save.disabled=readOnly;
+ const clear=el('button','Clear workflow draft','secondary');clear.type='button';clear.addEventListener('click',()=>{if(confirm('Discard this workflow draft and show the currently loaded values?')){workflowDrafts.delete(ticket.id);renderDetail();$('workflowStatus').focus();}});
+ const actions=el('div',undefined,'form-actions');actions.append(save,clear);form.append(failure,actions);
+ const remember=()=>workflowDrafts.set(ticket.id,{values:{status:status.value,priority:priority.value,assignee:assignee.value},original:workflowDrafts.get(ticket.id)?.original??workflowBase(ticket)});
  status.addEventListener('change',remember);priority.addEventListener('change',remember);assignee.addEventListener('input',remember);
  form.addEventListener('submit',event=>{
   event.preventDefault();failure.textContent='';
-  try{persist(updateWorkflow(desk,ticket.id,{status:status.value,priority:priority.value,assignee:assignee.value},identity(),new Date().toISOString()));workflowDrafts.delete(ticket.id);renderQueue();renderDetail(true);message('Next step saved with its activity record.');}
+  try{
+   const original=workflowDrafts.get(ticket.id)?.original??workflowBase(ticket),current=desk.tickets.find(t=>t.id===ticket.id);
+   if(!current||JSON.stringify(workflowBase(current))!==JSON.stringify(original))throw new Error('Workflow changed. Copy or clear this draft before trying again.');
+   persist(updateWorkflow(desk,ticket.id,{status:status.value,priority:priority.value,assignee:assignee.value},identity(),new Date().toISOString()));workflowDrafts.delete(ticket.id);renderQueue();renderDetail(true);message('Next step saved with its activity record.');
+  }
   catch(error){failure.textContent=`${error.message} Your workflow draft was kept.`;}
  });detail.append(form);
 }
@@ -83,7 +91,9 @@ function renderNote(detail,ticket){
  const form=el('form',undefined,'note-form'),body=el('textarea');body.rows=4;body.maxLength=4000;body.required=true;body.value=noteDrafts.get(ticket.id)??'';body.placeholder='Leave context for your next visit…';
  field(form,'internalNote','Internal note',body);form.append(el('p','Private to this browser workspace. This does not send a reply.','muted'));
  body.addEventListener('input',()=>noteDrafts.set(ticket.id,body.value));
- const failure=el('p',undefined,'error');failure.setAttribute('role','alert');const save=el('button','Add internal note');save.type='submit';save.disabled=readOnly;form.append(failure,save);
+ const failure=el('p',undefined,'error');failure.setAttribute('role','alert');const save=el('button','Add internal note');save.type='submit';save.disabled=readOnly;
+ const clear=el('button','Clear note draft','secondary');clear.type='button';clear.addEventListener('click',()=>{if(confirm('Discard this unsaved note?')){noteDrafts.delete(ticket.id);renderDetail();$('internalNote').focus();}});
+ const actions=el('div',undefined,'form-actions');actions.append(save,clear);form.append(failure,actions);
  form.addEventListener('submit',event=>{
   event.preventDefault();failure.textContent='';
   try{persist(addComment(desk,ticket.id,body.value,identity(),new Date().toISOString()));noteDrafts.delete(ticket.id);renderQueue();renderDetail();$('internalNote').focus();message('Internal note saved. No reply was sent.');}
@@ -93,7 +103,7 @@ function renderNote(detail,ticket){
 function selectTicket(id,focus=false){selectedId=id;renderQueue();renderDetail(focus);}
 function render(){
  $('sourceProblem').hidden=!readOnly;
- $('newTicket').disabled=readOnly;
+ $('newTicket').disabled=false;
  $('ticketForm').querySelector('button[type="submit"]').disabled=readOnly;
  $('backupDownload').disabled=readOnly;$('backupFile').disabled=readOnly;
  renderQueue();renderDetail();
@@ -125,5 +135,14 @@ $('backupFile').addEventListener('change',async()=>{
  }catch(failure){message(`${failure.message} Saved tickets and drafts were kept.`,true);}
  finally{$('backupFile').value='';}
 });
-window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)message('Saved tickets changed in another tab. Drafts were kept; copy them before reloading this page.',true);});
+$('reloadSaved').addEventListener('click',()=>{
+ try{
+  storage=window.localStorage;
+  const drafts={workflows:[...workflowDrafts].map(([ticketId,draft])=>({ticketId,original:draft.original})),notes:[...noteDrafts].filter(([,body])=>body.length>0).map(([id])=>id)};
+  const next=readForReload(storage,drafts);
+  if(next.error){readOnly=true;render();message(`${next.error} Current drafts and the last readable view were kept.`,true);return;}
+  desk=next.desk;snapshot=next.snapshot;readOnly=false;if(!desk.tickets.some(t=>t.id===selectedId))selectedId=null;render();message('Saved tickets reloaded. Intake, workflow and note drafts were kept.');
+ }catch(failure){message(failure.message,true);}
+});
+window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)message('Saved tickets changed in another tab. Drafts were kept. Use Reload saved tickets to check them before refreshing.',true);});
 render();if(error)message(error,true);
