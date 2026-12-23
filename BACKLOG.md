@@ -8,7 +8,7 @@
 
 ## Remaining local core
 
-- [ ] Versioned backup, previewed restore/merge and safe conflict handling.
+- [x] Versioned backup, previewed restore/merge and safe conflict handling.
 - [ ] Explicit source recovery/reload that preserves drafts and blocks stale writes.
 - [ ] Reference-safe ticket editing, queue export and reproducible fictional lifecycle demo.
 - [ ] Document architecture, boundaries, verification and core completion.

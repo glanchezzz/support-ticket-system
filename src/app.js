@@ -1,5 +1,6 @@
 import {createTicket,selectTickets,updateWorkflow,addComment,PRIORITIES,STATUSES} from './domain.js';
 import {KEY,readDesk,saveDesk,readOriginalDesk} from './store.js';
+import {createBackup,parseBackup,MAX_BACKUP_BYTES} from './backup.js';
 
 const $=id=>document.getElementById(id);
 const labels={open:'Open',in_progress:'In progress',waiting:'Waiting',resolved:'Resolved',low:'Low',normal:'Normal',high:'High',urgent:'Urgent'};
@@ -16,6 +17,9 @@ function assertFresh(){
  if(storage.getItem(KEY)!==snapshot)throw new Error('Saved tickets changed in another tab. Copy your draft before reloading this page.');
 }
 function persist(next){assertFresh();const result=saveDesk(storage,next,snapshot);desk=result.desk;snapshot=result.snapshot;}
+function download(text,filename,type='text/plain;charset=utf-8'){
+ const url=URL.createObjectURL(new Blob([text],{type}));const link=el('a');link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
 function renderQueue(){
  const rows=selectTickets(desk,{query:$('search').value,status:$('statusFilter').value,priority:$('priorityFilter').value,sort:$('sort').value});
  $('resultCount').textContent=`${rows.length} / ${desk.tickets.length}`;
@@ -91,6 +95,7 @@ function render(){
  $('sourceProblem').hidden=!readOnly;
  $('newTicket').disabled=readOnly;
  $('ticketForm').querySelector('button[type="submit"]').disabled=readOnly;
+ $('backupDownload').disabled=readOnly;$('backupFile').disabled=readOnly;
  renderQueue();renderDetail();
 }
 for(const id of ['search','statusFilter','priorityFilter','sort'])$(id).addEventListener(id==='search'?'input':'change',renderQueue);
@@ -105,8 +110,20 @@ $('ticketForm').addEventListener('submit',event=>{
  }catch(failure){$('intakeError').textContent=`${failure.message} Your draft is still here.`;}
 });
 $('rawDownload').addEventListener('click',()=>{
- try{const raw=readOriginalDesk(storage);if(raw===null)throw new Error('No original text is stored.');const url=URL.createObjectURL(new Blob([raw],{type:'text/plain;charset=utf-8'}));const link=el('a');link.href=url;link.download='relay-desk-original.txt';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ try{const raw=readOriginalDesk(storage);if(raw===null)throw new Error('No original text is stored.');download(raw,'relay-desk-original.txt');}
  catch(failure){message(failure.message,true);}
+});
+$('backupDownload').addEventListener('click',()=>{try{assertFresh();download(createBackup(desk),'relay-desk-backup.json','application/json');message('Full ticket backup downloaded. Keep it somewhere safe.');}catch(failure){message(failure.message,true);}});
+$('backupFile').addEventListener('change',async()=>{
+ const file=$('backupFile').files[0];if(!file)return;
+ try{
+  if(file.size>MAX_BACKUP_BYTES)throw new Error('Backup exceeds the 4 MiB limit.');
+  const text=await file.text();assertFresh();const preview=parseBackup(text,desk);
+  if(!preview.addedTickets){message(`No tickets added. ${preview.skippedTickets} matching IDs kept their saved versions; ${preview.conflicts.length} differ from this backup.`);return;}
+  if(!confirm(`Add ${preview.addedTickets} tickets? Keep ${preview.skippedTickets} saved tickets with matching IDs, including ${preview.conflicts.length} conflicting versions. Histories are not combined. Your drafts will be kept.`))return;
+  persist(preview.desk);render();message(`Imported ${preview.addedTickets} tickets. Saved versions and unsaved drafts were kept.`);
+ }catch(failure){message(`${failure.message} Saved tickets and drafts were kept.`,true);}
+ finally{$('backupFile').value='';}
 });
 window.addEventListener('storage',event=>{if(event.key===KEY||event.key===null)message('Saved tickets changed in another tab. Drafts were kept; copy them before reloading this page.',true);});
 render();if(error)message(error,true);

@@ -8,6 +8,7 @@
  <main id="main">
   <header><div><p class="eyebrow">OPERATIONS / SUPPORT</p><h1>Every issue, a next step.</h1></div><button id="newTicket" type="button">+ New ticket</button></header>
   <p id="message" role="status" aria-live="polite"></p>
+  <details class="data-tools"><summary>Backups &amp; data</summary><div class="data-actions"><button id="backupDownload" type="button" class="secondary">Download full backup</button><label class="file-label" for="backupFile">Import backup<input id="backupFile" type="file" accept=".json,application/json"></label></div><p class="muted">Backups contain every ticket and its history. Import adds new tickets; saved tickets win when IDs match.</p></details>
   <div id="sourceProblem" class="source-problem" hidden><strong>Saved data needs attention.</strong><p>Writes are paused to protect the original. You can save its raw text for recovery.</p><button id="rawDownload" class="secondary" type="button">Download original text</button></div>
   <div class="workbench">
    <section class="queue" aria-labelledby="queueHeading"><div class="queue-heading"><h2 id="queueHeading">Ticket queue</h2><span id="resultCount"></span></div>
